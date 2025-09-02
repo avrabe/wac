@@ -26,7 +26,8 @@ enum Wac {
     Targets(TargetsCommand),
 }
 
-#[tokio::main]
+#[cfg(feature = "registry")]
+#[tokio::main(flavor = "current_thread")]
 async fn main() -> Result<()> {
     pretty_env_logger::init();
 
@@ -36,6 +37,29 @@ async fn main() -> Result<()> {
         Wac::Compose(cmd) => cmd.exec().await,
         Wac::Plug(cmd) => cmd.exec().await,
         Wac::Targets(cmd) => cmd.exec().await,
+    } {
+        eprintln!(
+            "{error}: {e:?}",
+            error = "error".if_supports_color(Stream::Stderr, |text| {
+                text.style(Style::new().red().bold())
+            })
+        );
+        std::process::exit(1);
+    }
+
+    Ok(())
+}
+
+#[cfg(not(feature = "registry"))]
+fn main() -> Result<()> {
+    pretty_env_logger::init();
+
+    if let Err(e) = match Wac::parse() {
+        Wac::Parse(cmd) => futures::executor::block_on(cmd.exec()),
+        Wac::Resolve(cmd) => Ok(()), // Resolve needs registry 
+        Wac::Compose(cmd) => futures::executor::block_on(cmd.exec()),
+        Wac::Plug(cmd) => Ok(()), // Plug needs registry
+        Wac::Targets(cmd) => futures::executor::block_on(cmd.exec()),
     } {
         eprintln!(
             "{error}: {e:?}",
