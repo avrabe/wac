@@ -13,11 +13,19 @@ jobs:
   publish:
     if: github.repository == 'bytecodealliance/wac'
     runs-on: ubuntu-latest
+    permissions:
+      id-token: write
     steps:
     - uses: actions/checkout@v3
     - run: rustup update stable && rustup default stable
+    - uses: rust-lang/crates-io-auth-action@v1
+      id: auth
     - run: |
         rustc ci/publish.rs
         ./publish publish
       env:
-        CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+        CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+    - name: Generate artifact attestation
+      uses: actions/attest-build-provenance@v3
+      with:
+        subject-path: 'target/package/*'
